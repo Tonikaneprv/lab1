@@ -1,7 +1,0 @@
-# самоподписанные сертификаты — у каждого генерируются свои локально
-nginx/certs/*.crt
-nginx/certs/*.key
-
-# логи и pid-файл nginx
-nginx/*.log
-nginx/*.pid
