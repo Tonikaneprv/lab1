@@ -32,7 +32,23 @@ DB_NAME = os.environ.get("POSTGRES_DB", "lab0")
 DB_USER = os.environ.get("POSTGRES_USER", "postgres")
 DB_PASSWORD = os.environ.get("POSTGRES_PASSWORD", "postgres")
 
+# --- для Лабы 1 (nginx) ---
+# Порт и идентификатор инстанса теперь настраиваются через переменные окружения:
+# это позволяет запустить два процесса этого же app.py на разных портах и
+# отличить в ответе, какой именно из них ответил на запрос — это и нужно,
+# чтобы наглядно показать балансировку nginx между двумя копиями бэкенда.
+PORT = int(os.environ.get("PORT", "5001"))
+INSTANCE_ID = os.environ.get("INSTANCE_ID", "1")
+
 app = Flask(__name__, static_folder="../frontend", static_url_path="")
+
+
+@app.after_request
+def add_instance_header(response):
+    """Пометить каждый ответ идентификатором инстанса (для Лабы 1: видно,
+    какая из двух копий бэкенда ответила, когда nginx балансирует /api)."""
+    response.headers["X-Backend-Instance"] = INSTANCE_ID
+    return response
 
 
 def get_connection():
@@ -125,11 +141,18 @@ def create_note():
     finally:
         conn.close()
 
-    note = {"id": row["id"], "text": row["text"], "created_at": row["created_at"].isoformat()}
+    note = {
+        "id": row["id"],
+        "text": row["text"],
+        "created_at": row["created_at"].isoformat(),
+        "instance": INSTANCE_ID,
+    }
     return jsonify(note), 201
 
 
 if __name__ == "__main__":
     wait_for_db_and_init()
-    # порт 5000 на macOS часто занят системным AirPlay Receiver, поэтому берём 5001
-    app.run(host="0.0.0.0", port=5001, debug=True)
+    print(f"[app] Инстанс '{INSTANCE_ID}' стартует на порту {PORT}")
+    # порт 5000 на macOS часто занят системным AirPlay Receiver, поэтому берём 5001 по умолчанию;
+    # use_reloader=False — чтобы не путаться в логах при двух одновременно запущенных копиях
+    app.run(host="0.0.0.0", port=PORT, debug=True, use_reloader=False)
