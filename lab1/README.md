@@ -33,7 +33,7 @@ lab1/
 brew install nginx
 ```
 
-(Ставим только ради самого бинарника — свою конфигурацию будем запускать
+(Ставим только ради самого бинарника - свою конфигурацию будем запускать
 отдельно от того, что Homebrew настраивает по умолчанию.)
 
 ## Шаг 2. Прописать локальные домены
@@ -119,10 +119,103 @@ sudo nginx -c ~/Desktop/облака/lab1/nginx/nginx.conf -p ~/Desktop/обла
 docker stop lab0-postgres
 ```
 
-## В отчёт
+## Отчёт 
+### Конфигурация `nginx.conf` (использовался временный конфиг `/tmp/lab1_nginx.conf`)
 
-- Этот `nginx.conf`.
-- Скриншоты процесса настройки (открытый https://notes.local с предупреждением
-  о сертификате и без него после подтверждения, https://second.local, /admin
-  с паролем и без).
-- Вывод `./check.sh` и `./check.sh failover`.
+```nginx
+# Лаба 1 — nginx перед сервисом из Лабы 0.
+#
+# Запускать так (порты 80/443 системные — нужен sudo):
+#   sudo nginx -c /Users/ttte/Desktop/lab1/lab1/nginx/nginx.conf -p /Users/ttte/Desktop/lab1/lab1/nginx/
+#
+# Остановить:
+#   sudo nginx -c /Users/ttte/Desktop/lab1/lab1/nginx/nginx.conf -p /Users/ttte/Desktop/lab1/lab1/nginx/ -s stop
+
+user ttte staff;
+worker_processes 1;
+pid /Users/ttte/Desktop/lab1/lab1/nginx/nginx.pid;
+
+events {
+    worker_connections 1024;
+}
+
+http {
+    types {
+        text/html                             html;
+        text/css                              css;
+        application/javascript                js;
+        application/json                      json;
+        image/png                             png;
+        image/jpeg                            jpg jpeg;
+        image/svg+xml                         svg;
+        text/plain                            txt md;
+    }
+    default_type application/octet-stream;
+    charset utf-8;
+
+    access_log /Users/ttte/Desktop/lab1/lab1/nginx/access.log;
+    error_log  /Users/ttte/Desktop/lab1/lab1/nginx/error.log;
+
+    limit_req_zone $binary_remote_addr zone=api_limit:10m rate=1r/m;
+
+    upstream backend_upstream {
+        server 127.0.0.1:5001;
+        server 127.0.0.1:5002;
+    }
+
+    server {
+        listen 80;
+        server_name notes.local second.local;
+        return 301 https://$host$request_uri;
+    }
+
+    server {
+        listen 443 ssl;
+        server_name notes.local;
+
+        ssl_certificate     /Users/ttte/Desktop/lab1/lab1/nginx/certs/notes.local.crt;
+        ssl_certificate_key /Users/ttte/Desktop/lab1/lab1/nginx/certs/notes.local.key;
+
+        root /Users/ttte/Desktop/lab1/frontend;
+        index index.html;
+
+        error_page 404 /404.html;
+        location = /404.html {
+            root /Users/ttte/Desktop/lab1/lab1/nginx/html;
+            internal;
+        }
+
+        location /api/ {
+            limit_req_status 429;
+            limit_req zone=api_limit burst=1 nodelay;
+            proxy_pass http://backend_upstream/api/;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+        }
+
+        location /docs/ {
+            alias /Users/ttte/Desktop/lab1/lab1/nginx/docs/;
+            autoindex on;
+        }
+
+        location /admin {
+            if ($http_authorization != "Basic YWRtaW46YWRtaW4xMjM=") {
+                add_header WWW-Authenticate 'Basic realm="Restricted area"' always;
+                return 401;
+            }
+            default_type text/plain;
+            return 200 "Добро пожаловать в /admin, вы прошли базовую авторизацию.\n";
+        }
+    }
+
+    server {
+        listen 443 ssl;
+        server_name second.local;
+
+        ssl_certificate     /Users/ttte/Desktop/lab1/lab1/nginx/certs/second.local.crt;
+        ssl_certificate_key /Users/ttte/Desktop/lab1/lab1/nginx/certs/second.local.key;
+
+        root /Users/ttte/Desktop/lab1/lab1/nginx/site2;
+        index index.html;
+    }
+}
