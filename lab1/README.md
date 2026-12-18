@@ -231,11 +231,11 @@ http {
 
 ### Скриншоты
 
-- [x] `notes.local` — открытый фронтенд «Заметки»
+- [x] `notes.local` - открытый фронтенд «Заметки»
 
   ![notes.local](notes.local.png)
 
-- [x] `second.local` — второй виртуальный хост
+- [x] `second.local` - второй виртуальный хост
 
   ![second.local](second.local.png)
 
@@ -250,3 +250,17 @@ http {
 - [x] Ограничение частоты запросов (`429`)
 
   ![notes.local 429](notes.local429.png)
+
+### Задача со звёздочкой: проверка сайта (`crispy-pizza.ru`)
+
+- **Цель:** сайт `https://crispy-pizza.ru/` (сервер `Kestrel`, в дополнение к основному стенду на `nginx`).
+- **Автоскан (Wapiti 3.3.2):** дата `Sat, 17 Oct 2026 10:32:44 +0000`, область `folder`, просканировано страниц: `4`, в сводке по всем категориям `0` уязвимостей.
+  ![Wapiti report - часть 1](wapiti-summary-1.png)
+  ![Wapiti report - часть 2](wapiti-summary-2.png)
+- **Проверка 1 - path traversal (`curl --path-as-is`):** запросы `/../../etc/passwd` и `/%2e%2e/%2e%2e/etc/passwd` вернули `HTTP/2 200` с `index.html` (`19501` байт, SPA-fallback), утечки системных файлов нет.
+  ![Path traversal check](crispy-traversal.png)
+- **Проверка 2 - перебор путей (`ffuf -rate 5 -fs 19501`):** найдены `/admin` (`200`, `text/html`, `591` B — с `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: strict-origin-when-cross-origin`) и `/health` (`200`, `text/plain`, `7` B, `no-store, no-cache`); остальные пути отфильтрованы или совпали с SPA-ответом.
+  ![ffuf path check](crispy-ffuf.png)
+- **Проверка 3 - заголовки и методы (`curl -sI` / `TRACE`):** `HEAD /` — `HTTP/2 200` (`server: Kestrel`), `TRACE /` — `HTTP/2 405` (`allow: GET, HEAD`); на корневом ответе не заданы `Content-Security-Policy` и `Strict-Transport-Security`, тогда как на `/admin` базовые заголовки защиты уже выставлены.
+  ![Headers and TRACE check](crispy-headers-trace.png)
+- **Итог:** несанкционированного доступа к закрытым данным получить не удалось (взлом не успешен); критических утечек при проверках не выявлено.
