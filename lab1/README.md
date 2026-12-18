@@ -228,3 +228,25 @@ http {
 - Прогон `./check.sh failover`: `2 OK, 0 FAIL`.
 
 ![Вывод check.sh failover](check-failover.png)
+
+### Скриншоты
+
+- [x] `notes.local` — открытый фронтенд «Заметки»
+
+  ![notes.local](notes.local.png)
+
+- [x] `second.local` — второй виртуальный хост
+
+  ![second.local](second.local.png)
+
+- [x] `/admin` без пароля (`401`)
+
+  ![admin 401](notes.localadmin401.png)
+
+- [x] `/admin` после входа (`admin` / `admin123`, `200`)
+
+  ![admin 200](notes.localadmin.png)
+
+- [x] Ограничение частоты запросов (`429`)
+
+  ![notes.local 429](notes.local429.png)
